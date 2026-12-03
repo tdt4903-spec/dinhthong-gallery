@@ -3,6 +3,8 @@
 import { type PeoplePriceTier, validatePeopleTiers, validateSessionPercentages } from '@/lib/booking-pricing'
 
 import BookingCalendar from "./BookingCalendar"
+import BookingDocumentDialog from "./BookingDocumentDialog"
+import BookingQuoteForm, { type CreatedBooking } from "./BookingQuoteForm"
 import styles from '@/components/studio/operations.module.css'
 
 import {
@@ -24,6 +26,7 @@ import {
   Clock3,
   CheckCircle2,
   ExternalLink,
+  FileSignature,
   Loader2,
   Pencil,
   Plus,
@@ -65,6 +68,7 @@ type Package = {
 }
 
 type Booking = {
+  package_id?: string | null
   session_count: number
   session_percent: number
   base_price: number
@@ -129,6 +133,8 @@ const bookingViews = ['Yêu cầu', 'Lịch chụp', 'Dịch vụ và gói', 'Th
 
 export default function DashboardBooking() {
   const [view, setView] = useState<typeof bookingViews[number]>('Yêu cầu')
+  const [showQuoteForm, setShowQuoteForm] = useState(false)
+  const [documentBookingId, setDocumentBookingId] = useState('')
   const router = useRouter()
 
   const supabase = useMemo(
@@ -997,6 +1003,20 @@ export default function DashboardBooking() {
   }
 
 
+  const documentBooking = bookings.find(item => item.id === documentBookingId) || null
+
+  /** A booking the studio added itself: refresh the list, write the calendar, open its sheet. */
+  async function handleQuoteCreated(created: CreatedBooking) {
+    setShowQuoteForm(false)
+    await loadData()
+    setView('Yêu cầu')
+    setDocumentBookingId(created.id)
+    if (created.confirmed) {
+      const note = await syncBookingCalendar(created.id, 'sync')
+      if (note && !note.startsWith('Đã ghi')) void showAlert(note)
+    }
+  }
+
   return (
     <main
       data-site-theme={isDarkMode ? 'dark' : 'light'}
@@ -1568,7 +1588,17 @@ export default function DashboardBooking() {
           <SectionHead
             title="Yêu cầu từ khách hàng"
             description={`${bookings.length} yêu cầu`}
-          />
+          >
+            <button
+              type="button"
+              onClick={() => setShowQuoteForm(true)}
+              disabled={services.length === 0}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40"
+            >
+              <Plus className="h-4 w-4" />
+              Thêm lịch / báo giá
+            </button>
+          </SectionHead>
 
 
           {loading ? (
@@ -1816,6 +1846,16 @@ export default function DashboardBooking() {
                           ? 'Chờ thanh toán'
                           : 'Xác nhận lịch'}
 
+                      </button>
+
+
+                      <button
+                        type="button"
+                        onClick={() => setDocumentBookingId(booking.id)}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-600/40 p-3 text-xs font-semibold text-emerald-700"
+                      >
+                        <FileSignature className="h-4 w-4" />
+                        Phiếu cho khách (in / tải ảnh)
                       </button>
 
 
@@ -2140,6 +2180,36 @@ export default function DashboardBooking() {
           </SaveButton>
 
         </Modal>
+      )}
+
+      {showQuoteForm && (
+        <BookingQuoteForm
+          services={services}
+          packages={packages}
+          depositPercent={payment.deposit_percent}
+          supabase={supabase}
+          dark={isDarkMode}
+          onClose={() => setShowQuoteForm(false)}
+          onCreated={handleQuoteCreated}
+        />
+      )}
+
+      {documentBooking && (
+        <BookingDocumentDialog
+          booking={documentBooking}
+          packageDescription={packages.find(item => item.id === documentBooking.package_id)?.description || ''}
+          studio={{
+            phone: payment.admin_contact_phone,
+            email: payment.admin_contact_email,
+            bankName: payment.bank_name,
+            accountNumber: payment.account_number,
+            accountHolder: payment.account_holder,
+            transferContent: payment.transfer_content || 'BOOKING {PHONE}',
+          }}
+          supabase={supabase}
+          dark={isDarkMode}
+          onClose={() => setDocumentBookingId('')}
+        />
       )}
 
       <AppPopupHost popup={popup} onResolve={resolvePopup} />
