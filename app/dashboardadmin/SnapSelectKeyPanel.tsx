@@ -2,20 +2,34 @@
 
 // Popup "Key DinhThong SnapSelect Pro" — cùng kiểu với Key Panel, mở bằng /dashboardadmin?panel=snapselect.
 // Tách riêng khỏi Key Panel (panel_licenses); dữ liệu ở bảng snapselect_licenses qua server actions.
-import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { BadgeCheck, ChevronDown, Copy, KeyRound, Laptop, Loader2, LockIcon, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import { AppPopupHost, useAppPopup } from '@/components/ui/AppPopup'
 import { usePageScrollLock } from '@/lib/use-page-scroll-lock'
-import {
-  createOfflineActivation, deleteLicense, extendLicense, getLicenseKey, issueLicense, listLicenses, removeLicenseMachine, setLicenseSeats,
-  setLicenseStatus, type ActionResult, type LicenseRow,
-} from './snapselect-actions'
+import * as actions from './snapselect-actions'
+import type { ActionResult, LicenseRow } from './snapselect-actions'
+import type { ProductId } from '@/lib/snapselect-license/core'
 import styles from './gallery-workspace.module.css'
 import own from './snapselect-key-panel.module.css'
 
-const PANEL = 'snapselect'
 export const OPEN_EVENT = 'studio:open-snapselect-panel'
 export const CLOSE_EVENT = 'studio:close-snapselect-panel'
+// Nội dung riêng cho từng phần mềm dùng chung popup này.
+const TEXT = {
+  snapselect: { title: 'Key DinhThong SnapSelect Pro', short: 'SnapSelect Pro', sub: 'App lọc ảnh macOS · kích hoạt theo máy', tag: 'DTSP', plan: 'yearly' },
+  driveturbo: { title: 'Key DriveTurbo', short: 'DriveTurbo', sub: 'App upload/download Google Drive macOS · 1 key = 1 máy', tag: 'DTDT', plan: 'lifetime' },
+} as const
+const bind = (product: ProductId) => ({
+  listLicenses: () => actions.listLicenses(product),
+  issueLicense: (input: Parameters<typeof actions.issueLicense>[0]) => actions.issueLicense(input, product),
+  getLicenseKey: (lid: string) => actions.getLicenseKey(lid, product),
+  extendLicense: (lid: string, change: Parameters<typeof actions.extendLicense>[1]) => actions.extendLicense(lid, change, product),
+  setLicenseStatus: (lid: string, status: 'active' | 'revoked', reason = '') => actions.setLicenseStatus(lid, status, reason, product),
+  deleteLicense: (lid: string) => actions.deleteLicense(lid, product),
+  setLicenseSeats: (lid: string, seats: number) => actions.setLicenseSeats(lid, seats, product),
+  removeLicenseMachine: (lid: string, mid: string) => actions.removeLicenseMachine(lid, mid, product),
+  createOfflineActivation: (lid: string, mid: string, days: number) => actions.createOfflineActivation(lid, mid, days, product),
+})
 const PLAN_OPTIONS = [{ value: 'monthly', label: 'Theo tháng' }, { value: 'yearly', label: 'Theo năm' }, { value: 'lifetime', label: 'Vĩnh viễn' }]
 const PLAN_LABEL: Record<string, string> = Object.fromEntries(PLAN_OPTIONS.map((item) => [item.value, item.label]))
 const formatDate = (seconds?: number | null) => (seconds ? new Date(seconds * 1000).toLocaleDateString('vi-VN') : '—')
@@ -27,7 +41,11 @@ function stateOf(license: LicenseRow, now: number) {
   return { label: PLAN_LABEL[license.plan] ?? license.plan, revoked: false }
 }
 
-export default function SnapSelectKeyPanel() {
+export default function SnapSelectKeyPanel({ product = 'snapselect' }: { product?: ProductId }) {
+  const PANEL = product
+  const T = TEXT[product]
+  const openEvent = `studio:open-${product}-panel`, closeEvent = `studio:close-${product}-panel`
+  const { listLicenses, issueLicense, getLicenseKey, extendLicense, setLicenseStatus, deleteLicense, setLicenseSeats, removeLicenseMachine, createOfflineActivation } = useMemo(() => bind(product), [product])
   const { popup, showAlert, showConfirm, resolvePopup } = useAppPopup()
   // Đọc ?panel ngay lần render đầu; vẫn trả null cho tới khi tải xong danh sách nên không lệch hydrate.
   const [open, setOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('panel') === PANEL)
@@ -38,7 +56,7 @@ export default function SnapSelectKeyPanel() {
   const [pending, startTransition] = useTransition()
   const [search, setSearch] = useState('')
   const [expanded, setExpanded] = useState('')
-  const [form, setForm] = useState({ machineId: '', customer: '', email: '', order: '', plan: 'yearly', seats: 1, note: '' })
+  const [form, setForm] = useState({ machineId: '', customer: '', email: '', order: '', plan: TEXT[product].plan as string, seats: 1, note: '' })
   const [issuedKey, setIssuedKey] = useState('')
   const [offline, setOffline] = useState({ mid: '', days: 365, code: '' })
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -53,8 +71,8 @@ export default function SnapSelectKeyPanel() {
       url.searchParams.delete('panel')
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
     }
-    window.dispatchEvent(new Event(CLOSE_EVENT))
-  }, [])
+    window.dispatchEvent(new Event(closeEvent))
+  }, [PANEL, closeEvent])
 
   const apply = useCallback((result: Awaited<ReturnType<typeof listLicenses>>) => {
     if (result.ok) {
@@ -77,7 +95,7 @@ export default function SnapSelectKeyPanel() {
   const refresh = useCallback(async () => {
     setLoading(true)
     try { apply(await listLicenses()) } catch { loadFailed() } finally { setLoading(false) }
-  }, [apply, loadFailed])
+  }, [apply, loadFailed, listLicenses])
 
   useEffect(() => {
     const read = () => setOpen(new URLSearchParams(window.location.search).get('panel') === PANEL)
@@ -90,19 +108,19 @@ export default function SnapSelectKeyPanel() {
       setOpen(true)
     }
     window.addEventListener('popstate', read)
-    window.addEventListener(OPEN_EVENT, openPanel)
+    window.addEventListener(openEvent, openPanel)
     return () => {
       window.removeEventListener('popstate', read)
-      window.removeEventListener(OPEN_EVENT, openPanel)
+      window.removeEventListener(openEvent, openPanel)
     }
-  }, [])
+  }, [PANEL, openEvent])
 
   useEffect(() => {
     if (!open) return
     let cancelled = false
     listLicenses().then((result) => { if (!cancelled) apply(result) }, () => { if (!cancelled) loadFailed() })
     return () => { cancelled = true }
-  }, [open, apply, loadFailed])
+  }, [open, apply, loadFailed, listLicenses])
 
   useEffect(() => {
     if (!open || licenses === null) return
@@ -192,10 +210,10 @@ export default function SnapSelectKeyPanel() {
   return (
     <>
       <div className={styles.keyOverlay} onClick={(event) => { if (event.target === event.currentTarget) close() }}>
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="snapselect-key-title" tabIndex={-1} className={`${styles.keyDialog} ${own.dialog}`}>
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={`${product}-key-title`} tabIndex={-1} className={`${styles.keyDialog} ${own.dialog}`}>
           <div className={styles.keyHeader}>
-            <div className={styles.keyBrand}><span><BadgeCheck aria-hidden="true" size={23} /></span><div><p>Dinh Thong Gallery</p><h2 id="snapselect-key-title">Key DinhThong SnapSelect Pro</h2></div></div>
-            <button type="button" onClick={close} aria-label="Đóng Key DinhThong SnapSelect Pro" className={styles.closeButton}><X aria-hidden="true" size={20} /></button>
+            <div className={styles.keyBrand}><span><BadgeCheck aria-hidden="true" size={23} /></span><div><p>Dinh Thong Gallery</p><h2 id={`${product}-key-title`}>{T.title}</h2></div></div>
+            <button type="button" onClick={close} aria-label={`Đóng ${T.title}`} className={styles.closeButton}><X aria-hidden="true" size={20} /></button>
           </div>
           <div className={styles.keyBody}>
             <div className={`${styles.keySummary} ${own.summary}`}>
@@ -205,32 +223,32 @@ export default function SnapSelectKeyPanel() {
               <div><span>Máy đã kích hoạt</span><strong>{machines}</strong></div>
             </div>
 
-            <section className={styles.keyForm} aria-labelledby="snapselect-create-title">
-              <div className={styles.keySectionHeading}><h3 id="snapselect-create-title">Cấp key mới</h3><span>App lọc ảnh macOS · kích hoạt theo máy</span></div>
+            <section className={styles.keyForm} aria-labelledby={`${product}-create-title`}>
+              <div className={styles.keySectionHeading}><h3 id={`${product}-create-title`}>Cấp key mới</h3><span>{T.sub}</span></div>
               <div className={own.machineField}>
-                <label htmlFor="ss-machine">Mã máy khách gửi</label>
-                <input id="ss-machine" value={form.machineId} onChange={(e) => setForm({ ...form, machineId: e.target.value })} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX (khách bấm Sao chép mã máy trong app)" autoComplete="off" spellCheck={false} />
+                <label htmlFor={`${product}-machine`}>Mã máy khách gửi</label>
+                <input id={`${product}-machine`} value={form.machineId} onChange={(e) => setForm({ ...form, machineId: e.target.value })} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX (khách bấm Sao chép mã máy trong app)" autoComplete="off" spellCheck={false} />
                 <span>Có mã máy: key chỉ kích hoạt được trên đúng máy đó. Để trống: key dùng cho máy bất kỳ (theo số máy).</span>
               </div>
               <div className={`${styles.keyFormGrid} ${own.formGrid}`}>
-                <div><label htmlFor="ss-customer">Tên khách hàng</label><input id="ss-customer" value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} placeholder="Nhập tên khách hàng" autoComplete="off" /></div>
-                <div><label htmlFor="ss-email">Email</label><input id="ss-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="khach@email.com" autoComplete="off" /></div>
-                <div><label htmlFor="ss-order">Mã đơn</label><input id="ss-order" value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} placeholder="DH001" autoComplete="off" /></div>
-                <div><label htmlFor="ss-seats">Số máy</label><input id="ss-seats" type="number" min={1} max={100} value={form.seats} onChange={(e) => setForm({ ...form, seats: Number(e.target.value) })} /></div>
+                <div><label htmlFor={`${product}-customer`}>Tên khách hàng</label><input id={`${product}-customer`} value={form.customer} onChange={(e) => setForm({ ...form, customer: e.target.value })} placeholder="Nhập tên khách hàng" autoComplete="off" /></div>
+                <div><label htmlFor={`${product}-email`}>Email</label><input id={`${product}-email`} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="khach@email.com" autoComplete="off" /></div>
+                <div><label htmlFor={`${product}-order`}>Mã đơn</label><input id={`${product}-order`} value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} placeholder="DH001" autoComplete="off" /></div>
+                <div><label htmlFor={`${product}-seats`}>Số máy</label><input id={`${product}-seats`} type="number" min={1} max={100} value={form.seats} onChange={(e) => setForm({ ...form, seats: Number(e.target.value) })} /></div>
               </div>
               <fieldset className={`${styles.durationField} ${own.planField}`}><legend>Gói sử dụng</legend><div>{PLAN_OPTIONS.map((option) => <button key={option.value} type="button" aria-pressed={form.plan === option.value} onClick={() => setForm({ ...form, plan: option.value })}>{option.label}</button>)}</div></fieldset>
               <div className={styles.generatedKey}>
-                <label htmlFor="ss-generated">Key bản quyền</label>
-                <div><input id="ss-generated" readOnly placeholder="DTSP-XXXX-XXXX-XXXX — gửi cho khách nhập vào app" value={issuedKey} onFocus={(e) => e.currentTarget.select()} /><button type="button" disabled={pending} onClick={issue} className={styles.primaryButton}>{pending ? <Loader2 aria-hidden="true" size={15} className="animate-spin" /> : <Plus aria-hidden="true" size={15} />}Tạo key</button>{issuedKey && <button type="button" onClick={() => copy(issuedKey)} aria-label="Sao chép key" className={styles.copyButton}><Copy aria-hidden="true" size={16} /></button>}</div>
+                <label htmlFor={`${product}-generated`}>Key bản quyền</label>
+                <div><input id={`${product}-generated`} readOnly placeholder={`${T.tag}-XXXX-XXXX-XXXX — gửi cho khách nhập vào app`} value={issuedKey} onFocus={(e) => e.currentTarget.select()} /><button type="button" disabled={pending} onClick={issue} className={styles.primaryButton}>{pending ? <Loader2 aria-hidden="true" size={15} className="animate-spin" /> : <Plus aria-hidden="true" size={15} />}Tạo key</button>{issuedKey && <button type="button" onClick={() => copy(issuedKey)} aria-label="Sao chép key" className={styles.copyButton}><Copy aria-hidden="true" size={16} /></button>}</div>
               </div>
             </section>
 
-            <section aria-labelledby="snapselect-list-title">
-              <div className={styles.keySectionHeading}><h3 id="snapselect-list-title">Danh sách bản quyền <span className={styles.countBadge}>{licenses.length}</span></h3><button type="button" onClick={() => void refresh()} disabled={loading} className={styles.refreshKeys}><RefreshCw aria-hidden="true" size={14} className={loading ? 'animate-spin' : ''} />Làm mới</button></div>
+            <section aria-labelledby={`${product}-list-title`}>
+              <div className={styles.keySectionHeading}><h3 id={`${product}-list-title`}>Danh sách bản quyền <span className={styles.countBadge}>{licenses.length}</span></h3><button type="button" onClick={() => void refresh()} disabled={loading} className={styles.refreshKeys}><RefreshCw aria-hidden="true" size={14} className={loading ? 'animate-spin' : ''} />Làm mới</button></div>
               <div className={styles.keySearch}><Search aria-hidden="true" size={16} /><input aria-label="Tìm key theo khách hàng, mã máy, key, email, mã đơn" type="search" placeholder="Tìm khách hàng, mã máy, key, email, mã đơn…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
               {loadError && <p role="alert" className={styles.keyError}>{loadError}</p>}
               <div className={`${styles.keyTableWrap} ${own.tableWrap}`}><table className={styles.keyTable}><thead><tr><th scope="col">Khách hàng</th><th scope="col">Gói / trạng thái</th><th scope="col">Máy · hạn</th><th scope="col">Thao tác</th></tr></thead><tbody>
-                {licenses.length === 0 ? <tr><td colSpan={4} className={styles.keyEmpty}><KeyRound aria-hidden="true" size={25} /><strong>Chưa có key nào</strong><span>Tạo key đầu tiên để bắt đầu quản lý bản quyền SnapSelect Pro.</span></td></tr>
+                {licenses.length === 0 ? <tr><td colSpan={4} className={styles.keyEmpty}><KeyRound aria-hidden="true" size={25} /><strong>Chưa có key nào</strong><span>Tạo key đầu tiên để bắt đầu quản lý bản quyền {T.short}.</span></td></tr>
                   : visible.length === 0 ? <tr><td colSpan={4} className={styles.keyEmpty}>Không tìm thấy key phù hợp.</td></tr>
                   : visible.map((license) => {
                     const state = stateOf(license, now)

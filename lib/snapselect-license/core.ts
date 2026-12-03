@@ -5,9 +5,20 @@ import { createPrivateKey, createPublicKey, randomBytes, sign as edSign, verify 
 
 export const LICENSE_PREFIX = 'DTSP-'
 export const ACTIVATION_PREFIX = 'DTSA-'
-const LICENSE_CONTEXT = Buffer.from('DTSP-LIC1.')
-const ACTIVATION_CONTEXT = Buffer.from('DTSP-ACT1.')
 export const DAY = 86400
+
+/** Các phần mềm dùng chung máy chủ bản quyền. Mỗi phần mềm có tiền tố key và ngữ cảnh chữ ký riêng,
+ *  nên key/mã kích hoạt của phần mềm này không dùng được cho phần mềm kia. */
+export const PRODUCTS = {
+  snapselect: { id: 'snapselect', tag: 'DTSP', activationPrefix: 'DTSA-', feature: 'pro', label: 'DinhThong SnapSelect Pro' },
+  driveturbo: { id: 'driveturbo', tag: 'DTDT', activationPrefix: 'DTDA-', feature: 'driveturbo', label: 'DriveTurbo' },
+} as const
+export type ProductId = keyof typeof PRODUCTS
+export type Product = (typeof PRODUCTS)[ProductId]
+export const isProductId = (value: unknown): value is ProductId => value === 'snapselect' || value === 'driveturbo'
+/** Bản quyền thuộc phần mềm nào (bản ghi SnapSelect cũ chỉ có feature 'pro'). */
+export const productOf = (record: { features: string[] }): ProductId =>
+  record.features.includes(PRODUCTS.driveturbo.feature) ? 'driveturbo' : 'snapselect'
 export const PLANS = ['monthly', 'yearly', 'lifetime'] as const
 export type Plan = (typeof PLANS)[number]
 
@@ -139,19 +150,20 @@ export function planExpiry(plan: string, fromSeconds: number) {
 
 const SHORT_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // bỏ I, L, O, 0, 1 cho dễ đọc
 
-/** Key ngắn ngẫu nhiên ~59 bit, dạng DTSP-XXXX-XXXX-XXXX. */
-export function newShortKey() {
+/** Key ngắn ngẫu nhiên ~59 bit, dạng DTSP-XXXX-XXXX-XXXX (DriveTurbo: DTDT-…). */
+export function newShortKey(tag = 'DTSP') {
   const chars = [...randomBytes(12)].map((b) => SHORT_ALPHABET[b % SHORT_ALPHABET.length]).join('')
-  return `DTSP-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}`
+  return `${tag}-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}`
 }
 
 /** Chuẩn hoá key ngắn khách gõ (thiếu gạch, chữ thường, dấu cách); trả '' nếu không phải key ngắn. */
-export function normalizeShortKey(value: unknown) {
+export function normalizeShortKey(value: unknown, tag = 'DTSP') {
   const raw = String(value ?? '').toUpperCase()
   if (raw.includes('.')) return ''
-  const chars = raw.replace(/[^A-Z0-9]/g, '').replace(/^DTSP/, '')
+  let chars = raw.replace(/[^A-Z0-9]/g, '')
+  if (chars.length === 16 && chars.startsWith(tag)) chars = chars.slice(tag.length)
   if (chars.length !== 12 || [...chars].some((ch) => !SHORT_ALPHABET.includes(ch))) return ''
-  return `DTSP-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}`
+  return `${tag}-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}`
 }
 
 function newLicenseId() {
@@ -174,8 +186,16 @@ export class LicenseService {
   readonly refreshDays: number
   readonly graceDays: number
   readonly clock: () => number
+  readonly product: Product
+  private readonly licensePrefix: string
+  private readonly licenseContext: Buffer
+  private readonly activationContext: Buffer
 
-  constructor(options: { store: LicenseStore; signer: Signer; oldSigners?: Signer[]; refreshDays?: number; graceDays?: number; clock?: () => number }) {
+  constructor(options: { store: LicenseStore; signer: Signer; oldSigners?: Signer[]; refreshDays?: number; graceDays?: number; clock?: () => number; product?: ProductId }) {
+    this.product = PRODUCTS[options.product ?? 'snapselect']
+    this.licensePrefix = this.product.tag + '-'
+    this.licenseContext = Buffer.from(this.product.tag + '-LIC1.')
+    this.activationContext = Buffer.from(this.product.tag + '-ACT1.')
     this.store = options.store
     this.signer = options.signer
     this.signers = [options.signer, ...(options.oldSigners ?? [])]
@@ -185,7 +205,7 @@ export class LicenseService {
   }
 
   licenseKey(record: LicenseRecord) {
-    return signToken(LICENSE_PREFIX, LICENSE_CONTEXT, {
+    return signToken(this.licensePrefix, this.licenseContext, {
       v: 1, typ: 'lic', lid: record.lid, email: record.email, order: record.order,
       plan: record.plan, seats: record.seats, iat: record.iat, exp: record.exp, features: record.features,
       ...(record.machine ? { mid: record.machine } : {}),
@@ -199,7 +219,7 @@ export class LicenseService {
 
   /** Tìm bản quyền từ key ngắn hoặc key dài. */
   async resolveLid(key: unknown) {
-    const short = normalizeShortKey(key)
+    const short = normalizeShortKey(key, this.product.tag)
     if (short) {
       const lid = await this.store.findByShortKey(short)
       if (!lid) throw new LicenseError('invalid_key', 'Key không đúng hoặc đã bị xóa.')
@@ -209,14 +229,14 @@ export class LicenseService {
   }
 
   parseKey(key: unknown) {
-    const payload = decodeToken(String(key ?? ''), LICENSE_PREFIX, LICENSE_CONTEXT, this.signers)
+    const payload = decodeToken(String(key ?? ''), this.licensePrefix, this.licenseContext, this.signers)
     if (payload.typ !== 'lic' || !payload.lid) throw new LicenseError('invalid_key', 'Key không đúng định dạng.')
     return payload as { lid: string } & Record<string, unknown>
   }
 
   activationToken(record: LicenseRecord, mid: string, { offline = false, days = 365 } = {}) {
     const now = this.clock()
-    return signToken(ACTIVATION_PREFIX, ACTIVATION_CONTEXT, {
+    return signToken(this.product.activationPrefix, this.activationContext, {
       v: 1, typ: 'act', lid: record.lid, mid, iat: now,
       refresh_after: now + this.refreshDays * DAY,
       grace_until: now + (offline ? days : this.graceDays) * DAY,
@@ -227,8 +247,14 @@ export class LicenseService {
 
   async load(lid: string) {
     const record = await this.store.get(lid)
-    if (!record) throw new LicenseError('unknown_license', 'Không tìm thấy bản quyền này.', 404)
+    // Key của phần mềm khác coi như không tồn tại với phần mềm này.
+    if (!record || productOf(record) !== this.product.id) throw new LicenseError('unknown_license', 'Không tìm thấy bản quyền này.', 404)
     return record
+  }
+
+  /** Danh sách bản quyền của riêng phần mềm này. */
+  async list() {
+    return (await this.store.list()).filter((record) => productOf(record) === this.product.id)
   }
 
   /** Đọc → sửa → ghi, thử lại khi hai yêu cầu cùng sửa một bản quyền (tránh vượt số máy). */
@@ -261,7 +287,7 @@ export class LicenseService {
     if (input.machineId && machine.length !== 32) throw new LicenseError('bad_machine', 'Mã máy không hợp lệ (32 ký tự 0-9, A-F, có thể có dấu gạch).')
     const record: LicenseRecord = {
       lid: newLicenseId(), email: String(input.email ?? '').trim(), order: String(input.order ?? '').trim(),
-      customer: String(input.customer ?? '').trim(), machine, shortKey: newShortKey(), plan: input.plan as Plan, seats, features: ['pro'], iat,
+      customer: String(input.customer ?? '').trim(), machine, shortKey: newShortKey(this.product.tag), plan: input.plan as Plan, seats, features: [this.product.feature], iat,
       exp: planExpiry(input.plan, iat), status: 'active', note: String(input.note ?? '').trim(),
       // Key theo mã máy chiếm sẵn một suất cho đúng máy đó.
       activations: machine ? [{ mid: machine, first_seen: iat, name: 'Theo mã máy' }] : [],
@@ -327,6 +353,7 @@ export class LicenseService {
   // --- Quản trị (cấp tay) ---------------------------------------------------------
   /** Xoá hẳn key: app đang dùng key này sẽ khoá ở lần xác minh online kế tiếp (unknown_license). */
   async remove(lid: string) {
+    await this.load(lid)
     if (!(await this.store.remove(lid))) throw new LicenseError('unknown_license', 'Không tìm thấy bản quyền này.', 404)
   }
 

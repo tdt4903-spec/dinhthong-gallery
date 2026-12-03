@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 're
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { usePageScrollLock } from '@/lib/use-page-scroll-lock'
-import { Aperture, ArrowUpRight, BadgeCheck, CalendarDays, ChevronRight, FolderOpen, Image, KeyRound, Menu, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, ShieldCheck, Wallet, X } from 'lucide-react'
+import { Aperture, ArrowUpRight, BadgeCheck, CalendarDays, ChevronRight, FolderOpen, Image, KeyRound, Menu, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, ShieldCheck, Wallet, X, Zap } from 'lucide-react'
 import StudioAccount from './StudioAccount'
 
 const panelOf = (href: string) => new URLSearchParams(href.split('?')[1] || '').get('panel') || ''
@@ -17,6 +17,7 @@ const navigation = [
   { href: '/money', label: 'Thu chi', description: 'Giao dịch & báo cáo', icon: Wallet },
   { href: '/dashboardadmin?panel=keys', label: 'Key Panel', description: 'Bản quyền & thiết bị', icon: KeyRound },
   { href: '/dashboardadmin?panel=snapselect', label: 'Key DinhThong SnapSelect Pro', description: 'Bản quyền app lọc ảnh macOS', icon: BadgeCheck },
+  { href: '/dashboardadmin?panel=driveturbo', label: 'Key DriveTurbo', description: 'Bản quyền app Google Drive macOS', icon: Zap },
 ]
 
 export default function StudioWorkspace({ children }: { children: ReactNode }) {
@@ -42,7 +43,7 @@ export default function StudioWorkspace({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const update = () => setOpenPanel(pathname === '/dashboardadmin' ? new URLSearchParams(window.location.search).get('panel') || '' : '')
-    const events = ['popstate', 'studio:open-key-panel', 'studio:close-key-panel', 'studio:open-snapselect-panel', 'studio:close-snapselect-panel']
+    const events = ['popstate', 'studio:open-key-panel', 'studio:close-key-panel', 'studio:open-snapselect-panel', 'studio:close-snapselect-panel', 'studio:open-driveturbo-panel', 'studio:close-driveturbo-panel']
     update()
     for (const name of events) window.addEventListener(name, update)
     return () => {
@@ -89,7 +90,7 @@ export default function StudioWorkspace({ children }: { children: ReactNode }) {
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
     // popstate cho mỗi popup tự đọc lại ?panel=… (đóng popup kia, mở popup này).
     window.dispatchEvent(new PopStateEvent('popstate'))
-    window.dispatchEvent(new Event(panel === 'snapselect' ? 'studio:open-snapselect-panel' : 'studio:open-key-panel'))
+    window.dispatchEvent(new Event(panel === 'keys' ? 'studio:open-key-panel' : `studio:open-${panel}-panel`))
   }
 
   return (

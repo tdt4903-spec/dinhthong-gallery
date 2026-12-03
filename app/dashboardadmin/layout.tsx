@@ -11,5 +11,5 @@ export default function DashboardAdminLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  return <StudioWorkspace>{children}<SnapSelectKeyPanel /></StudioWorkspace>
+  return <StudioWorkspace>{children}<SnapSelectKeyPanel /><SnapSelectKeyPanel product="driveturbo" /></StudioWorkspace>
 }
