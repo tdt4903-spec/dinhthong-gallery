@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Copy, FileText, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { type QuoteItem, quoteLineTotal, quoteTotal, renderQuoteDocument } from '@/lib/quote-document'
-import DocumentDialog, { type Signer, slugName } from './DocumentDialog'
+import { Copy, FileText, ImagePlus, Loader2, Palette, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { QUOTE_ACCENTS, type QuoteItem, quoteLineTotal, quoteTotal, renderQuoteDocument } from '@/lib/quote-document'
+import DocumentDialog, { loadImage, type Signer, slugName } from './DocumentDialog'
 
 type Quote = {
   id: string
@@ -21,7 +21,39 @@ type Quote = {
   updated_at: string
 }
 
-type Header = { quote_company: string; quote_phone: string; quote_email: string; quote_intro: string; quote_notes: string }
+type Header = {
+  quote_company: string
+  quote_tagline: string
+  quote_phone: string
+  quote_email: string
+  quote_address: string
+  quote_logo: string
+  quote_accent: string
+  quote_intro: string
+  quote_notes: string
+}
+const HEADER_COLUMNS = 'quote_company,quote_tagline,quote_phone,quote_email,quote_address,quote_logo,quote_accent,quote_intro,quote_notes'
+const LEGACY_HEADER_COLUMNS = 'quote_company,quote_phone,quote_email,quote_intro,quote_notes'
+
+/** Shrink an uploaded logo (keeps transparency) so it can be stored with the settings. */
+async function prepareLogo(file: File): Promise<string> {
+  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') throw new Error('Vui lòng chọn ảnh PNG, JPG hoặc WebP.')
+  const url = URL.createObjectURL(file)
+  try {
+    const image = await loadImage(url)
+    if (!image) throw new Error('Không đọc được ảnh logo.')
+    const scale = Math.min(1, 900 / image.naturalWidth, 360 / image.naturalHeight)
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+    const png = canvas.toDataURL('image/png')
+    if (png.length <= 650_000) return png
+    throw new Error('Logo quá lớn. Hãy dùng ảnh logo đơn giản hơn (dưới khoảng 450 KB).')
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
 type Draft = Omit<Quote, 'id' | 'created_at' | 'updated_at' | 'total'> & { id: string | null }
 
 const DEFAULT_INTRO = 'Lời đầu tiên, xin trân trọng cảm ơn quý khách hàng đã quan tâm đến dịch vụ của chúng tôi. Chúng tôi xin gửi đến quý khách hàng bảng báo giá như sau:'
@@ -91,14 +123,23 @@ export default function QuotesPanel({
   const [quotes, setQuotes] = useState<Quote[]>([])
   const [loading, setLoading] = useState(true)
   const [tableMissing, setTableMissing] = useState(false)
-  const [header, setHeader] = useState<Header>({ quote_company: 'DINH THONG PRODUCTIONS', quote_phone: contactPhone, quote_email: contactEmail, quote_intro: '', quote_notes: '' })
+  const [header, setHeader] = useState<Header>({ quote_company: 'DINH THONG PRODUCTIONS', quote_tagline: '', quote_phone: contactPhone, quote_email: contactEmail, quote_address: '', quote_logo: '', quote_accent: QUOTE_ACCENTS[0], quote_intro: '', quote_notes: '' })
+  const [logoImage, setLogoImage] = useState<HTMLImageElement | null>(null)
+  const [editingStudio, setEditingStudio] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void loadImage(header.quote_logo).then(image => { if (active) setLogoImage(image) })
+    return () => { active = false }
+  }, [header.quote_logo])
   const [draft, setDraft] = useState<Draft | null>(null)
   const [viewing, setViewing] = useState<Quote | null>(null)
 
   const load = useCallback(async () => {
     const [quoteResult, headerResult] = await Promise.all([
       supabase.from('booking_quotes').select('*').order('created_at', { ascending: false }),
-      supabase.from('booking_document_settings').select('quote_company,quote_phone,quote_email,quote_intro,quote_notes').eq('id', 'main').maybeSingle(),
+      supabase.from('booking_document_settings').select(HEADER_COLUMNS).eq('id', 'main').maybeSingle()
+        .then(result => (result.error ? supabase.from('booking_document_settings').select(LEGACY_HEADER_COLUMNS).eq('id', 'main').maybeSingle() : result)),
     ])
     setTableMissing(Boolean(quoteResult.error))
     setQuotes(((quoteResult.data || []) as Quote[]).map(quote => ({ ...quote, items: cleanItems(quote.items) })))
@@ -106,8 +147,12 @@ export default function QuotesPanel({
       const data = headerResult.data as Partial<Header>
       setHeader(current => ({
         quote_company: data.quote_company || current.quote_company,
+        quote_tagline: data.quote_tagline || '',
         quote_phone: data.quote_phone || current.quote_phone,
         quote_email: data.quote_email || current.quote_email,
+        quote_address: data.quote_address || '',
+        quote_logo: data.quote_logo || '',
+        quote_accent: data.quote_accent || current.quote_accent,
         quote_intro: data.quote_intro || '',
         quote_notes: data.quote_notes || '',
       }))
@@ -192,8 +237,12 @@ export default function QuotesPanel({
       code: quote.code,
       date: toDate(quote.quote_date),
       company: header.quote_company,
+      tagline: header.quote_tagline,
       phone: header.quote_phone,
       email: header.quote_email,
+      address: header.quote_address,
+      logo: logoImage,
+      accent: header.quote_accent,
       recipient: quote.recipient,
       customerPhone: quote.customer_phone,
       intro: quote.intro,
@@ -201,7 +250,7 @@ export default function QuotesPanel({
       notes: quote.notes.split(/\r?\n/),
       signer,
     })
-  }, [header.quote_company, header.quote_email, header.quote_phone, viewing])
+  }, [header.quote_accent, header.quote_address, header.quote_company, header.quote_email, header.quote_phone, header.quote_tagline, logoImage, viewing])
 
   const card = dark ? 'border-white/10 bg-white/[0.025]' : 'border-black/[0.07] bg-white'
 
@@ -212,9 +261,14 @@ export default function QuotesPanel({
           <h2 className="font-serif text-lg sm:text-xl">Báo giá</h2>
           <p className="mt-0.5 text-[11px] opacity-40 sm:mt-1 sm:text-xs">Báo giá lưu riêng tại đây, không thêm vào yêu cầu đặt lịch.</p>
         </div>
-        <button type="button" onClick={startNew} disabled={tableMissing} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40">
-          <Plus className="h-4 w-4" /> Tạo báo giá
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setEditingStudio(true)} className="inline-flex items-center gap-2 rounded-xl border border-current/15 px-4 py-2.5 text-xs font-bold">
+            <Palette className="h-4 w-4" /> Logo & mẫu
+          </button>
+          <button type="button" onClick={startNew} disabled={tableMissing} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40">
+            <Plus className="h-4 w-4" /> Tạo báo giá
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -261,12 +315,25 @@ export default function QuotesPanel({
         />
       )}
 
+      {editingStudio && (
+        <StudioDialog
+          header={header}
+          dark={dark}
+          onClose={() => setEditingStudio(false)}
+          onSave={async next => {
+            const { error } = await supabase.from('booking_document_settings').upsert({ id: 'main', ...next, updated_at: new Date().toISOString() })
+            if (error) { alert(`Chưa lưu được: ${error.message}`); return }
+            setHeader(next)
+            setEditingStudio(false)
+          }}
+        />
+      )}
+
       {viewing && (
         <DocumentDialog
           heading={`Báo giá ${viewing.code} · ${viewing.recipient}`}
           fileName={`bao-gia-${slugName(viewing.recipient) || 'khach-hang'}-${viewing.quote_date}.png`}
           printTitle={`Báo giá ${viewing.code}`}
-          landscape
           fallbackSignerName={fallbackSignerName}
           build={build}
           controls={<button type="button" onClick={() => { const quote = viewing; setViewing(null); edit(quote) }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-current/15 text-sm font-semibold"><Pencil className="h-4 w-4" /> Sửa báo giá</button>}
@@ -322,13 +389,9 @@ function QuoteEditor({
         </div>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
-          <details className="rounded-2xl border border-current/10 p-3">
-            <summary className="cursor-pointer text-xs font-semibold">Thông tin studio trên báo giá: <span className="opacity-60">{header.quote_company} · {header.quote_phone || 'chưa có ĐT'} · {header.quote_email || 'chưa có email'}</span></summary>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <Field label="Tên studio / công ty"><input value={header.quote_company} onChange={event => setHeader({ ...header, quote_company: event.target.value })} className={input} /></Field>
-              <Field label="Điện thoại"><input value={header.quote_phone} onChange={event => setHeader({ ...header, quote_phone: event.target.value })} className={input} inputMode="tel" /></Field>
-              <Field label="Email"><input value={header.quote_email} onChange={event => setHeader({ ...header, quote_email: event.target.value })} className={input} inputMode="email" /></Field>
-            </div>
+          <details className="rounded-2xl border border-current/10 p-3" open={!header.quote_phone && !header.quote_email}>
+            <summary className="cursor-pointer text-xs font-semibold">Logo & thông tin studio: <span className="opacity-60">{header.quote_company} · {header.quote_phone || 'chưa có ĐT'} · {header.quote_email || 'chưa có email'}</span></summary>
+            <div className="mt-3"><StudioFields header={header} setHeader={setHeader} input={input} /></div>
           </details>
 
           <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
@@ -398,5 +461,85 @@ function Cell({ label, wide = false, children }: { label: string; wide?: boolean
       <span className="mb-1 block text-[10px] font-semibold opacity-55 lg:sr-only">{label}</span>
       {children}
     </label>
+  )
+}
+
+
+/** Logo, accent colour and the studio block printed on every quote. */
+function StudioFields({ header, setHeader, input }: { header: Header; setHeader: (next: Header) => void; input: string }) {
+  const [error, setError] = useState('')
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-[220px_minmax(0,1fr)]">
+        <div>
+          <span className="mb-1 block text-[11px] font-semibold opacity-60">Logo</span>
+          <div className="flex h-28 items-center justify-center rounded-xl border border-dashed border-current/20 bg-white p-2">
+            {header.quote_logo
+              ? <img src={header.quote_logo} alt="Logo" className="max-h-full max-w-full object-contain" />
+              : <span className="px-2 text-center text-[11px] text-gray-400">Chưa có logo – phiếu dùng tên studio làm logo</span>}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <label className="flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-current/15 text-xs font-semibold">
+              <ImagePlus className="h-4 w-4" /> {header.quote_logo ? 'Đổi logo' : 'Tải logo'}
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={async event => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (!file) return
+                setError('')
+                try { setHeader({ ...header, quote_logo: await prepareLogo(file) }) } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không dùng được ảnh này.') }
+              }} />
+            </label>
+            {header.quote_logo && <button type="button" onClick={() => setHeader({ ...header, quote_logo: '' })} className="min-h-10 rounded-xl border border-red-500/30 px-3 text-xs font-semibold text-red-500">Bỏ</button>}
+          </div>
+          <p className="mt-1 text-[10px] leading-4 opacity-50">Nên dùng PNG nền trong suốt.</p>
+          {error && <p className="mt-1 text-[11px] text-red-500">{error}</p>}
+        </div>
+        <div className="space-y-3">
+          <div>
+            <span className="mb-1 block text-[11px] font-semibold opacity-60">Màu chủ đạo</span>
+            <div className="flex flex-wrap items-center gap-2">
+              {QUOTE_ACCENTS.map(color => (
+                <button key={color} type="button" aria-label={`Màu ${color}`} aria-pressed={header.quote_accent === color} onClick={() => setHeader({ ...header, quote_accent: color })}
+                  className={`h-9 w-9 rounded-full border-2 ${header.quote_accent === color ? 'border-emerald-500 ring-2 ring-emerald-500/40' : 'border-white/60'}`} style={{ background: color }} />
+              ))}
+              <label className="flex h-9 items-center gap-2 rounded-full border border-current/15 px-3 text-[11px] font-semibold">
+                Tự chọn
+                <input type="color" value={/^#[0-9a-f]{6}$/i.test(header.quote_accent) ? header.quote_accent : QUOTE_ACCENTS[0]} onChange={event => setHeader({ ...header, quote_accent: event.target.value })} className="h-6 w-6 cursor-pointer border-0 bg-transparent p-0" />
+              </label>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Tên studio / công ty"><input value={header.quote_company} onChange={event => setHeader({ ...header, quote_company: event.target.value })} className={input} /></Field>
+            <Field label="Khẩu hiệu (không bắt buộc)"><input value={header.quote_tagline} onChange={event => setHeader({ ...header, quote_tagline: event.target.value })} className={input} placeholder="Ví dụ: Photo · Film · Event" /></Field>
+            <Field label="Điện thoại"><input value={header.quote_phone} onChange={event => setHeader({ ...header, quote_phone: event.target.value })} className={input} inputMode="tel" /></Field>
+            <Field label="Email"><input value={header.quote_email} onChange={event => setHeader({ ...header, quote_email: event.target.value })} className={input} inputMode="email" /></Field>
+          </div>
+          <Field label="Địa chỉ (không bắt buộc)"><input value={header.quote_address} onChange={event => setHeader({ ...header, quote_address: event.target.value })} className={input} /></Field>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function StudioDialog({ header: initial, dark, onClose, onSave }: { header: Header; dark: boolean; onClose: () => void; onSave: (header: Header) => Promise<void> }) {
+  const [header, setHeader] = useState(initial)
+  const [saving, setSaving] = useState(false)
+  const input = `h-11 w-full min-w-0 rounded-xl border px-3 text-sm outline-none focus:border-emerald-600 ${dark ? 'border-white/10 bg-white/[0.04]' : 'border-black/[0.08] bg-[#f3f5f3]'}`
+  return (
+    <div className="fixed inset-0 z-[9998] flex items-end justify-center sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-labelledby="quote-studio-title">
+      <button type="button" aria-label="Đóng" onClick={onClose} className="absolute inset-0 cursor-default bg-[#02110b]/72 backdrop-blur-[6px]" />
+      <div className={`relative flex max-h-[96dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[24px] border shadow-2xl sm:rounded-[24px] ${dark ? 'border-white/10 bg-[#081710] text-white' : 'border-black/10 bg-[#fbfcf7] text-[#10261d]'}`}>
+        <div className="flex items-center gap-3 border-b border-current/10 px-4 py-3 sm:px-5">
+          <h3 id="quote-studio-title" className="flex-1 font-serif text-lg font-semibold sm:text-xl">Logo & mẫu báo giá</h3>
+          <button type="button" onClick={onClose} aria-label="Đóng" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/5"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5"><StudioFields header={header} setHeader={setHeader} input={input} /></div>
+        <div className="border-t border-current/10 p-4 sm:px-5">
+          <button type="button" disabled={saving} onClick={async () => { setSaving(true); try { await onSave(header) } finally { setSaving(false) } }} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 text-sm font-semibold text-white disabled:opacity-50">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />} Lưu mẫu
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }
