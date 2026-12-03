@@ -5,6 +5,8 @@ import { type PeoplePriceTier, validatePeopleTiers, validateSessionPercentages }
 import BookingCalendar from "./BookingCalendar"
 import BookingDocumentDialog from "./BookingDocumentDialog"
 import BookingQuoteForm, { type CreatedBooking } from "./BookingQuoteForm"
+import QuotesPanel from "./QuotesPanel"
+import { titleCase } from "./DocumentDialog"
 import styles from '@/components/studio/operations.module.css'
 
 import {
@@ -129,7 +131,7 @@ function money(value?: number) {
   )
 }
 
-const bookingViews = ['Yêu cầu', 'Lịch chụp', 'Dịch vụ và gói', 'Thanh toán'] as const
+const bookingViews = ['Yêu cầu', 'Lịch chụp', 'Báo giá', 'Dịch vụ và gói', 'Thanh toán'] as const
 
 export default function DashboardBooking() {
   const [view, setView] = useState<typeof bookingViews[number]>('Yêu cầu')
@@ -1075,6 +1077,16 @@ export default function DashboardBooking() {
         <div className={styles.bookingViews} role="group" aria-label="Nội dung quản trị booking">
           {bookingViews.map(item => <button key={item} type="button" aria-pressed={view === item} onClick={() => setView(item)}>{item}</button>)}
         </div>
+        {view === 'Báo giá' && <QuotesPanel
+          supabase={supabase}
+          dark={isDarkMode}
+          contactPhone={payment.admin_contact_phone}
+          contactEmail={payment.admin_contact_email}
+          fallbackSignerName={payment.account_holder ? titleCase(payment.account_holder) : ''}
+          confirm={showConfirm}
+          alert={message => void showAlert(message)}
+        />}
+
         {view === 'Lịch chụp' && <BookingCalendar
           bookings={bookings}
           isDarkMode={isDarkMode}
@@ -1596,7 +1608,7 @@ export default function DashboardBooking() {
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40"
             >
               <Plus className="h-4 w-4" />
-              Thêm lịch / báo giá
+              Thêm lịch
             </button>
           </SectionHead>
 
@@ -1855,7 +1867,7 @@ export default function DashboardBooking() {
                         className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-600/40 p-3 text-xs font-semibold text-emerald-700"
                       >
                         <FileSignature className="h-4 w-4" />
-                        Phiếu cho khách (in / tải ảnh)
+                        Phiếu lịch cho khách (in / tải ảnh)
                       </button>
 
 

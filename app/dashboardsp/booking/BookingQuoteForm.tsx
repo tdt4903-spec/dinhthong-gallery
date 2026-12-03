@@ -30,7 +30,7 @@ export type CreatedBooking = { id: string; confirmed: boolean }
 const money = (value?: number | null) => (value ? `${new Intl.NumberFormat('vi-VN').format(value)} ₫` : '—')
 
 /**
- * The studio adds a customer's booking or a price quote itself (phone call,
+ * The studio adds a customer's booking itself (phone call,
  * Zalo chat…). Saved like a booking from the website, so the list, calendar
  * and Google Calendar all treat it the same; then the sheet for the customer
  * opens.
@@ -149,7 +149,7 @@ export default function BookingQuoteForm({
         <div className="flex items-center gap-3 border-b border-current/10 px-4 py-3 sm:px-5">
           <div className="flex-1">
             <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-700/70">Studio tự thêm</p>
-            <h3 id="booking-quote-title" className="font-serif text-lg font-semibold sm:text-xl">Thêm lịch khách / báo giá</h3>
+            <h3 id="booking-quote-title" className="font-serif text-lg font-semibold sm:text-xl">Thêm lịch khách</h3>
           </div>
           <button type="button" onClick={onClose} aria-label="Đóng" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/5"><X className="h-5 w-5" /></button>
         </div>
@@ -226,7 +226,7 @@ export default function BookingQuoteForm({
               <input type="checkbox" checked={confirmNow} onChange={event => setConfirmNow(event.target.checked)} className="mt-0.5 h-5 w-5 accent-emerald-700" />
               <span>
                 <span className="block text-sm font-semibold">Xác nhận ngày chụp luôn</span>
-                <span className="block text-xs opacity-60">Ghi vào Google Lịch và in phiếu “Xác nhận lịch chụp”. Bỏ chọn để gửi phiếu “Báo giá”.</span>
+                <span className="block text-xs opacity-60">Ghi vào Google Lịch, phiếu ghi “Xác nhận lịch chụp”. Bỏ chọn nếu ngày còn chờ chốt.</span>
               </span>
             </label>
           </Group>
@@ -240,7 +240,7 @@ export default function BookingQuoteForm({
               <div className="truncate font-serif text-xl text-emerald-700">{money(finalPrice)}</div>
             </div>
             <button type="submit" disabled={saving || !activeServices.length} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white disabled:opacity-50">
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />} Lưu & tạo phiếu
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />} Lưu vào Yêu cầu
             </button>
           </div>
         </div>

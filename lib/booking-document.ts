@@ -5,7 +5,7 @@
  * result is the same on every device and works offline.
  */
 
-export type BookingDocumentKind = 'quote' | 'confirmation'
+export type BookingDocumentKind = 'booking' | 'confirmation'
 
 export type BookingDocumentData = {
   kind: BookingDocumentKind
@@ -182,7 +182,7 @@ function drawBody(ctx: CanvasRenderingContext2D, data: BookingDocumentData): num
   ctx.textAlign = 'right'
   ctx.fillStyle = ACCENT
   ctx.font = font(700, 38)
-  ctx.fillText(confirmed ? 'XÁC NHẬN LỊCH CHỤP' : 'BÁO GIÁ DỊCH VỤ', right, 108)
+  ctx.fillText(confirmed ? 'XÁC NHẬN LỊCH CHỤP' : 'PHIẾU ĐẶT LỊCH CHỤP', right, 108)
   ctx.fillStyle = MUTED
   ctx.font = font(500, 19)
   const issued = data.issuedAt
@@ -381,7 +381,7 @@ export function renderBookingDocument(data: BookingDocumentData): HTMLCanvasElem
   ctx.fillText(
     data.kind === 'confirmation'
       ? 'Lịch chụp đã được studio xác nhận. Vui lòng liên hệ studio nếu cần thay đổi ngày.'
-      : 'Báo giá có giá trị tham khảo. Lịch chụp được giữ sau khi studio xác nhận ngày.',
+      : 'Lịch chụp được giữ sau khi studio xác nhận ngày.',
     WIDTH / 2,
     height - footerHeight + 44,
   )
@@ -396,7 +396,7 @@ export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 }
 
 /** Print the sheet on A4 through a hidden frame (no pop-up window needed). */
-export function printBookingDocument(canvas: HTMLCanvasElement, title: string) {
+export function printBookingDocument(canvas: HTMLCanvasElement, title: string, landscape = false) {
   const frame = document.createElement('iframe')
   frame.setAttribute('aria-hidden', 'true')
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
@@ -406,7 +406,7 @@ export function printBookingDocument(canvas: HTMLCanvasElement, title: string) {
   if (!doc || !win) { frame.remove(); throw new Error('Trình duyệt không cho in.') }
   doc.open()
   doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(/[<&>"]/g, '')}</title>
-<style>@page{size:A4;margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:100%;height:auto}</style>
+<style>@page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:100%;height:auto}</style>
 </head><body><img alt=""></body></html>`)
   doc.close()
   const image = doc.querySelector('img') as HTMLImageElement
