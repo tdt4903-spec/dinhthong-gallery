@@ -6,6 +6,7 @@ import './management.css'
 import { SITE_BACKGROUND_URL, SITE_BANNER_URL, SITE_SHARE_IMAGE_URL } from '@/lib/site-assets'
 import SiteBackground from '@/components/SiteBackground'
 import WorkerOverloadNotice from '@/components/WorkerOverloadNotice'
+import HolidayTheme from '@/components/HolidayTheme'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://dinhthongphotos.io.vn'),
@@ -46,6 +47,7 @@ export default function RootLayout({
       <body className="studio-ui" style={{ '--site-background-image': `url("${SITE_BACKGROUND_URL}")` } as React.CSSProperties}>
         <SiteBackground />
         <WorkerOverloadNotice />
+        <HolidayTheme />
         {children}
       </body>
     </html>

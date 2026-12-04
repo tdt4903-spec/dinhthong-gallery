@@ -157,3 +157,78 @@
 }
 
 .approved-admin-badge { display: inline-block; width: 17px; height: 17px; flex-shrink: 0; vertical-align: -2px; fill: #1678d7; color: #fff; stroke-width: 1.8; }
+
+/* Holiday themes (components/HolidayTheme.tsx): accent, background tint,
+   falling decorations behind the content and a greeting ribbon. */
+body[data-holiday].studio-ui { --studio-accent: var(--holiday-accent); }
+body[data-holiday].studio-ui .site-page-surface[data-site-theme='dark'] { --studio-accent: var(--holiday-accent-dark); }
+body[data-holiday] .site-background::after { background: linear-gradient(180deg, var(--holiday-tint), rgb(247 250 246 / 62%)); }
+body[data-holiday]:has(.site-page-surface[data-site-theme='dark']) .site-background::after { background: linear-gradient(180deg, rgb(3 17 12 / 84%), rgb(3 16 11 / 80%)); }
+.holiday-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.holiday-particle {
+  position: absolute;
+  top: -60px;
+  display: block;
+  animation-name: holiday-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.holiday-particle.is-rising { top: auto; bottom: -80px; animation-name: holiday-rise; }
+.holiday-particle svg { display: block; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 12%)); }
+.holiday-layer[data-particle='lantern'] .holiday-particle svg { filter: drop-shadow(0 0 10px rgb(255 160 60 / 55%)); }
+@keyframes holiday-fall {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(var(--drift), calc(100vh + 120px), 0) rotate(var(--spin)); }
+}
+@keyframes holiday-rise {
+  0% { transform: translate3d(0, 0, 0) rotate(-4deg); }
+  50% { transform: translate3d(calc(var(--drift) / 2), calc(-50vh - 40px), 0) rotate(4deg); }
+  100% { transform: translate3d(var(--drift), calc(-100vh - 160px), 0) rotate(-4deg); }
+}
+@media (max-width: 640px) { .holiday-particle.desktop-only { display: none; } }
+@media (prefers-reduced-motion: reduce) { .holiday-layer { display: none; } }
+.holiday-ribbon {
+  position: relative;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 7px 44px;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 18%);
+}
+.holiday-ribbon p { margin: 0; }
+.holiday-ribbon strong { font-weight: 700; letter-spacing: .02em; }
+.holiday-ribbon-icon { display: inline-block; width: 18px; height: 18px; flex: none; animation: holiday-sway 3.2s ease-in-out infinite; }
+.holiday-ribbon-close {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  opacity: .8;
+}
+.holiday-ribbon-close:hover { opacity: 1; background: rgb(255 255 255 / 16%); }
+@keyframes holiday-sway { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
+@media (max-width: 640px) {
+  .holiday-ribbon { font-size: 12px; padding: 6px 38px; gap: 6px; }
+  .holiday-ribbon strong, .holiday-ribbon-sep { display: none; }
+  .holiday-ribbon-icon:last-of-type { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .holiday-ribbon-icon { animation: none; } }
