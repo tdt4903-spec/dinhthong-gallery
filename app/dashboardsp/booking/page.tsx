@@ -6,6 +6,7 @@ import BookingCalendar from "./BookingCalendar"
 import BookingDocumentDialog from "./BookingDocumentDialog"
 import BookingQuoteForm, { type CreatedBooking } from "./BookingQuoteForm"
 import QuotesPanel from "./QuotesPanel"
+import TelegramDialog from "./TelegramDialog"
 import { titleCase } from "./DocumentDialog"
 import styles from '@/components/studio/operations.module.css'
 
@@ -33,6 +34,7 @@ import {
   Pencil,
   Plus,
   Save,
+  Send,
   Trash2,
   X,
 } from 'lucide-react'
@@ -136,6 +138,7 @@ const bookingViews = ['Yêu cầu', 'Lịch chụp', 'Báo giá', 'Dịch vụ v
 export default function DashboardBooking() {
   const [view, setView] = useState<typeof bookingViews[number]>('Yêu cầu')
   const [showQuoteForm, setShowQuoteForm] = useState(false)
+  const [showTelegram, setShowTelegram] = useState(false)
   const [documentBookingId, setDocumentBookingId] = useState('')
   const router = useRouter()
 
@@ -1601,6 +1604,15 @@ export default function DashboardBooking() {
             title="Yêu cầu từ khách hàng"
             description={`${bookings.length} yêu cầu`}
           >
+            <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowTelegram(true)}
+              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold ${isDarkMode ? 'border-white/15' : 'border-black/10 bg-white'}`}
+            >
+              <Send className="h-4 w-4" />
+              Bot Telegram
+            </button>
             <button
               type="button"
               onClick={() => setShowQuoteForm(true)}
@@ -1610,6 +1622,7 @@ export default function DashboardBooking() {
               <Plus className="h-4 w-4" />
               Thêm lịch
             </button>
+            </div>
           </SectionHead>
 
 
@@ -2192,6 +2205,10 @@ export default function DashboardBooking() {
           </SaveButton>
 
         </Modal>
+      )}
+
+      {showTelegram && (
+        <TelegramDialog supabase={supabase} dark={isDarkMode} onClose={() => setShowTelegram(false)} />
       )}
 
       {showQuoteForm && (

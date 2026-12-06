@@ -1,4 +1,5 @@
 'use client'
+import { reportGuestActivity } from './telegram-activity'
 
 /**
  * Detects when the Cloudflare Worker stops serving (for example after the
@@ -48,7 +49,10 @@ export function probeWorker(): Promise<boolean> {
   }).then(ok => {
     // Offline browsers fail every request; that is not a server overload.
     if (ok) setStatus('ok')
-    else if (navigator.onLine !== false) setStatus('overloaded')
+    else if (navigator.onLine !== false) {
+      if (status !== 'overloaded') reportGuestActivity({ kind: 'overload' }, 30 * 60_000)
+      setStatus('overloaded')
+    }
     return ok
   }).finally(() => { probing = null })
   return probing

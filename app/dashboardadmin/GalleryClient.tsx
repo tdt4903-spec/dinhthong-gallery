@@ -1,5 +1,6 @@
 'use client'
 
+import { reportGuestActivity } from '@/lib/telegram-activity'
 import ApprovedAdminBadge from '@/components/ui/ApprovedAdminBadge'
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
@@ -440,6 +441,7 @@ export default function GalleryClient({ displayName = '', approved = false }: Ga
   const mobileAlbumShareRef = useRef<{ dispose: () => Promise<void> } | null>(null)
   const mobileAlbumSharingRef = useRef(false)
   const downloadUiMountedRef = useRef(true)
+  const selectionReportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Zalo/Facebook/Messenger built-in browsers cannot save to Photos.
   const [inAppBrowser, setInAppBrowser] = useState<InAppBrowser | null>(null)
   const [inAppBannerHidden, setInAppBannerHidden] = useState(false)
@@ -1605,6 +1607,12 @@ export default function GalleryClient({ displayName = '', approved = false }: Ga
         .upsert(payload, { onConflict: 'album_id,item_id,scope,actor_key' })
 
       if (error) throw error
+      if (isSharedGuest) {
+        // Tell the studio (Telegram) once the guest pauses picking.
+        const report = { kind: 'selection' as const, albumId: folderId, albumTitle: currentActiveFolderTitle, actorKey, guestName: payload.guest_label }
+        if (selectionReportTimerRef.current) clearTimeout(selectionReportTimerRef.current)
+        selectionReportTimerRef.current = setTimeout(() => reportGuestActivity(report, 0), 45_000)
+      }
     } catch (e) {
       console.error('Lỗi lưu lựa chọn ảnh:', e)
     }
@@ -1768,6 +1776,7 @@ export default function GalleryClient({ displayName = '', approved = false }: Ga
   const startArchiveDownload = async (
     title: string, key: string, getEntries: (signal: AbortSignal) => Promise<DownloadEntry[]>
   ) => {
+    if (isSharedGuest) reportGuestActivity({ kind: 'download', albumId: currentActiveFolderId || key, albumTitle: title, actorKey: getActorKey(), guestName: guestCustomerName.trim(), detail: 'Tải nhiều ảnh / cả album' })
     if (isMobileDevice()) { await startMobileMediaDownload(title, key, getEntries); return }
     if (archiveControllerRef.current || isPreparingMobileImages || pendingMobileAlbumShare || mobileAlbumSharingRef.current) return
     const controller = new AbortController()
@@ -2008,6 +2017,7 @@ export default function GalleryClient({ displayName = '', approved = false }: Ga
       e.stopPropagation()
     }
     if (downloadingId || item.type === 'folder') return
+    if (isSharedGuest) reportGuestActivity({ kind: 'download', albumId: currentActiveFolderId, albumTitle: currentActiveFolderTitle, actorKey: getActorKey(), guestName: guestCustomerName.trim(), detail: 'Tải ảnh lẻ' })
     if (isMobileDevice()) {
       // One fresh gesture after preparation opens the native sheet. This shared
       // portal stays above the lightbox and uses the original MIME/extension.

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import nodemailer from 'nodemailer'
-import { syncBookingToCalendar } from '@/lib/google-calendar'
+import { confirmBooking } from '@/lib/booking-confirm'
+import { notifyNewBooking } from '@/lib/telegram-notify'
 
 export const runtime = 'nodejs'
 
@@ -225,6 +226,9 @@ export async function POST(
     ========================================== */
 
     if (action === 'new_booking') {
+      // Telegram alert first: it does not depend on the email settings below.
+      await notifyNewBooking(booking)
+
       const adminEmail =
         String(
           settings?.admin_notification_email ||
@@ -419,118 +423,8 @@ export async function POST(
         )
       }
 
-      const now =
-        new Date().toISOString()
-
-      await admin
-        .from('booking_requests')
-        .update({
-          status: 'confirmed',
-          confirmed_at: now,
-          updated_at: now,
-        })
-        .eq('id', bookingId)
-
-      // Confirmed booking -> all-day event on the studio's Google Calendar.
-      // A calendar failure never blocks the confirmation or the email.
-      const calendar = await syncBookingToCalendar(booking)
-      if (!calendar.ok && !('skipped' in calendar && calendar.skipped)) {
-        console.error('[BOOKING CALENDAR]', { bookingId, error: calendar.error })
-      }
-
-      const customerEmail =
-        String(
-          booking.email || ''
-        ).trim()
-
-      if (!customerEmail) {
-        return NextResponse.json({
-          ok: true,
-          emailSent: false,
-          calendar,
-          warning:
-            'Đã xác nhận lịch nhưng khách không nhập Email.',
-        })
-      }
-
-      if (
-        booking.customer_confirmed_email_at
-      ) {
-        return NextResponse.json({
-          ok: true,
-          emailSent: true,
-          alreadySent: true,
-          calendar,
-        })
-      }
-
-      await sendEmail({
-        to: customerEmail,
-
-        subject:
-          'Xác nhận đã nhận lịch',
-
-        html: `
-          <div style="
-            font-family:Arial,sans-serif;
-            max-width:680px;
-            margin:auto;
-            line-height:1.8;
-            color:#222;
-            font-size:16px;
-          ">
-
-            <p>
-              Kính gửi Anh/Chị,
-              <b>${esc(booking.full_name)}</b>
-            </p>
-
-            <p>
-              Dinh Thong Gallery cảm ơn Anh/Chị
-              <b>${esc(booking.full_name)}</b>
-              đã tin tưởng và đặt lịch bên chúng tôi.
-            </p>
-
-            <p>
-              Tôi xin xác nhận đã nhận được thông tin
-              lịch hẹn của Anh/Chị và đã lưu lịch theo
-              nội dung đã đăng ký.
-            </p>
-
-            <p>
-              Tôi sẽ chủ động chuẩn bị và sắp xếp công
-              việc để đảm bảo đúng thời gian đã thống nhất.
-              Trường hợp Anh/Chị cần thay đổi thời gian
-              hoặc bổ sung thêm yêu cầu, vui lòng thông báo
-              sớm để tôi hỗ trợ và điều chỉnh lịch phù hợp.
-            </p>
-
-            <p>
-              Hẹn gặp Anh/Chị theo lịch đã đặt.
-            </p>
-
-            <p style="margin-top:30px">
-              Trân trọng,<br>
-              <b>Đình Thông</b>
-            </p>
-
-          </div>
-        `,
-      })
-
-      await admin
-        .from('booking_requests')
-        .update({
-          customer_confirmed_email_at:
-            now,
-        })
-        .eq('id', bookingId)
-
-      return NextResponse.json({
-        ok: true,
-        emailSent: true,
-        calendar,
-      })
+      const result = await confirmBooking(admin, booking)
+      return NextResponse.json({ ok: true, ...result })
     }
 
     return NextResponse.json(
