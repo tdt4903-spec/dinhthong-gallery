@@ -38,6 +38,9 @@ const day = (seconds: number | null) => {
   return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`
 }
 
+/** " · hết hạn dd/mm/yyyy", or nothing for lifetime keys (the plan already says Vĩnh viễn). */
+const expiry = (seconds: number | null) => (seconds === null ? '' : ` · hết hạn ${day(seconds)}`)
+
 export const KEY_HELP = [
   '<b>Cấp key</b>',
   '<code>/key snap nam Tên khách</code> — SnapSelect Pro 1 năm',
@@ -73,7 +76,7 @@ function licenseText(product: ProductId, record: LicenseRecord, key: string, hea
   return [
     `<b>${heading}</b> · ${e(PRODUCTS[product].label)}`,
     `👤 ${e(record.customer || record.email || 'Khách')}${record.email && record.customer ? ` · ${e(record.email)}` : ''}`,
-    `📦 ${PLAN_LABEL[record.plan]} · hết hạn: ${day(record.exp)} · ${record.seats} máy${record.machine ? ' · theo mã máy' : ''}`,
+    `📦 ${PLAN_LABEL[record.plan]}${expiry(record.exp)} · ${record.seats} máy${record.machine ? ' · theo mã máy' : ''}`,
     `${record.status === 'active' ? '🟢 Đang hoạt động' : '🔴 Đã khoá'} · ${record.activations.length}/${record.seats} máy đã kích hoạt`,
     '',
     `🔑 <code>${e(key)}</code>`,
@@ -166,7 +169,7 @@ export async function listKeysCommand(admin: SupabaseClient, args: string[]): Pr
     if (!records.length) return { text: `Không có key ${e(PRODUCTS[product].label)} nào khớp.` }
     return {
       text: [`<b>${e(PRODUCTS[product].label)}</b> — ${records.length} key mới nhất`, ...records.map((record) =>
-        `${record.status === 'active' ? '🟢' : '🔴'} ${e(record.customer || record.email || '—')} · ${PLAN_LABEL[record.plan]} · hết ${day(record.exp)} · ${record.activations.length}/${record.seats} máy\n   <code>${e(service.customerKey(record))}</code>`)].join('\n'),
+        `${record.status === 'active' ? '🟢' : '🔴'} ${e(record.customer || record.email || '—')} · ${PLAN_LABEL[record.plan]}${expiry(record.exp)} · ${record.activations.length}/${record.seats} máy\n   <code>${e(service.customerKey(record))}</code>`)].join('\n'),
     }
   } catch (error) {
     return { text: `⚠️ ${e(friendly(error))}` }
