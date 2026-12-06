@@ -15,6 +15,8 @@ const COMMANDS = [
   { command: 'so', description: 'Tổng thu chi tháng này' },
   { command: 'danhmuc', description: 'Danh mục thu chi' },
   { command: 'hoantac', description: 'Xóa khoản vừa ghi' },
+  { command: 'key', description: 'Cấp key: /key snap nam Tên khách' },
+  { command: 'keys', description: 'Xem key: /keys snap | drive | panel' },
   { command: 'help', description: 'Hướng dẫn' },
 ]
 

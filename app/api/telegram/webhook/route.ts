@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/admin-auth'
 import { confirmBooking } from '@/lib/booking-confirm'
+import { handleKeyCallback, issueKeyCommand, listKeysCommand } from '@/lib/telegram-keys'
 import { isAllowedChat, sendTelegram, telegramApi, telegramWebhookSecret, tgEscape } from '@/lib/telegram'
 import {
   HELP_TEXT, addLedgerEntry, categoriesText, ledgerCategories, bookingKeyboard, bookingText, monthSummary, parseLedgerEntry,
@@ -82,6 +83,13 @@ async function handleMessage(message: TgMessage) {
     case '/danhmuc':
       await sendTelegram(chatId, categoriesText(await ledgerCategories(admin)))
       return
+    case '/key':
+    case '/keys': {
+      const reply = command === '/key' ? await issueKeyCommand(admin, args) : await listKeysCommand(admin, args)
+      await sendTelegram(chatId, reply.text, reply.keyboard)
+      if (reply.followUp) await sendTelegram(chatId, reply.followUp)
+      return
+    }
     case '/so':
       await sendTelegram(chatId, await monthSummary(admin))
       return
@@ -120,8 +128,19 @@ async function handleCallback(callback: TgCallback) {
     await answer('Không có quyền.')
     return
   }
-  const [action, bookingId] = String(callback.data || '').split(':')
   const admin = getAdminClient()
+  if (admin && String(callback.data || '').startsWith('lic:')) {
+    const result = await handleKeyCallback(admin, String(callback.data))
+    await answer(result.toast)
+    if (result.text && callback.message) {
+      await telegramApi('editMessageText', {
+        chat_id: chatId, message_id: callback.message.message_id, text: result.text,
+        parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: result.keyboard,
+      })
+    }
+    return
+  }
+  const [action, bookingId] = String(callback.data || '').split(':')
   if (!admin || !bookingId) {
     await answer('Thao tác không hợp lệ.')
     return

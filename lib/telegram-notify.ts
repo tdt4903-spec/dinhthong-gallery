@@ -300,6 +300,10 @@ export const HELP_TEXT = [
   '/so — tổng thu chi tháng này',
   '/hoantac — xóa khoản vừa ghi',
   '',
+  '<b>Bản quyền</b>',
+  '/key — cấp key SnapSelect Pro, DriveTurbo, Key Panel',
+  '/keys snap · /keys drive · /keys panel — xem key gần đây',
+  '',
   'Bot tự báo: khách đặt lịch mới, khách chọn/tải ảnh, máy chủ ảnh quá tải, và gửi lịch chụp lúc 7h sáng mỗi ngày.',
 ].join('\n')
 

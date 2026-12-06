@@ -1,6 +1,7 @@
 'use client'
 
 import { reportGuestActivity } from '@/lib/telegram-activity'
+import { makePanelKey } from '@/lib/panel-license'
 import ApprovedAdminBadge from '@/components/ui/ApprovedAdminBadge'
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
@@ -95,7 +96,6 @@ interface KeyRecord {
   created_at?: string
 }
 
-const SECRET_SALT = "DINHTHONG_SECRET_AUTH_2026"
 const preloadedCache = new Set<string>()
 
 const mergeAlbumRatings = (
@@ -2763,28 +2763,7 @@ export default function GalleryClient({ displayName = '', approved = false }: Ga
     if (!serialInput.trim()) { void showAlert('Vui lòng nhập Số Seri máy của khách!'); return; }
 
     setIsSavingKey(true)
-    let expireTimestamp = 0
-    const now = Date.now()
-
-    switch (duration) {
-      case '10m': expireTimestamp = now + 10 * 60 * 1000; break;
-      case '7d': expireTimestamp = now + 7 * 24 * 60 * 60 * 1000; break;
-      case '1M': expireTimestamp = now + 30 * 24 * 60 * 60 * 1000; break;
-      case '3M': expireTimestamp = now + 90 * 24 * 60 * 60 * 1000; break;
-      case '6M': expireTimestamp = now + 180 * 24 * 60 * 60 * 1000; break;
-      case '1Y': expireTimestamp = now + 365 * 24 * 60 * 60 * 1000; break;
-      case 'LIFE': expireTimestamp = 9999999999999; break;
-    }
-
-    const cleanSerial = serialInput.trim().toUpperCase()
-    const payload = `${cleanSerial}|${expireTimestamp}|${SECRET_SALT}`
-    let hash = 0
-    for (let i = 0; i < payload.length; i++) {
-      hash = ((hash << 5) - hash) + payload.charCodeAt(i)
-      hash |= 0
-    }
-    const signature = Math.abs(hash).toString(36).toUpperCase()
-    const finalKey = `DT-${expireTimestamp.toString(36).toUpperCase()}-${signature}`
+    const { key: finalKey, serial: cleanSerial } = makePanelKey(serialInput, duration)
     setGeneratedKey(finalKey)
 
     const durLabel = durationOptions.find((d) => d.value === duration)?.label || duration
