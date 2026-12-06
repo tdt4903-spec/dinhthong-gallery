@@ -13,6 +13,7 @@ const COMMANDS = [
   { command: 'chi', description: 'Ghi khoản chi: /chi 50k ăn uống' },
   { command: 'thu', description: 'Ghi khoản thu: /thu 2tr chụp ảnh' },
   { command: 'so', description: 'Tổng thu chi tháng này' },
+  { command: 'danhmuc', description: 'Danh mục thu chi' },
   { command: 'hoantac', description: 'Xóa khoản vừa ghi' },
   { command: 'help', description: 'Hướng dẫn' },
 ]

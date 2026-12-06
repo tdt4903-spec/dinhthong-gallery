@@ -202,15 +202,35 @@ export function parseAmount(raw: string) {
   return value > 0 && value <= 100_000_000_000 ? value : null
 }
 
+export type LedgerCategories = { income: string[]; expense: string[] }
+
+/**
+ * Categories the bot recognises: the web's defaults plus every category
+ * already used in the ledger (custom ones added on the Thu chi page).
+ */
+export async function ledgerCategories(admin: SupabaseClient): Promise<LedgerCategories> {
+  const result: LedgerCategories = { income: [...INCOME_CATEGORIES], expense: [...EXPENSE_CATEGORIES] }
+  const { data } = await admin.from('transactions').select('type,category').order('date', { ascending: false }).limit(5000)
+  for (const row of data || []) {
+    const name = String(row.category || '').trim()
+    if (!name || name.length > 60) continue
+    const list = row.type === 'income' ? result.income : result.expense
+    if (!list.some((item) => plain(item) === plain(name))) list.push(name)
+  }
+  return result
+}
+
 /** Splits "50k ăn uống bún bò" into amount, category and note. */
-export function parseLedgerEntry(type: 'income' | 'expense', text: string) {
+export function parseLedgerEntry(type: 'income' | 'expense', text: string, known?: LedgerCategories) {
   const [first = '', ...rest] = text.trim().split(/\s+/)
   const amount = parseAmount(first)
   if (!amount) return null
   const remainder = rest.join(' ')
   const plainRest = plain(remainder)
-  const categories = [...(type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES), ...(type === 'income' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES)]
-    .sort((a, b) => b.length - a.length)
+  const lists = known || { income: INCOME_CATEGORIES, expense: EXPENSE_CATEGORIES }
+  // Same-type categories first; the other type only as a fallback.
+  const ordered = (names: string[]) => [...names].sort((a, b) => b.length - a.length)
+  const categories = [...ordered(type === 'income' ? lists.income : lists.expense), ...ordered(type === 'income' ? lists.expense : lists.income)]
   const match = categories.find((name) => {
     const p = plain(name)
     return plainRest === p || plainRest.startsWith(`${p} `)
@@ -276,8 +296,22 @@ export const HELP_TEXT = [
   '/thu 2tr thu nhập phụ chụp kỷ yếu — ghi khoản thu',
   'Gõ nhanh: <code>-50k ăn sáng</code> hoặc <code>+2tr chụp ảnh</code>',
   'Số tiền: 50k · 1tr2 · 1.5tr · 250000',
+  '/danhmuc — xem các danh mục bot nhận được',
   '/so — tổng thu chi tháng này',
   '/hoantac — xóa khoản vừa ghi',
   '',
   'Bot tự báo: khách đặt lịch mới, khách chọn/tải ảnh, máy chủ ảnh quá tải, và gửi lịch chụp lúc 7h sáng mỗi ngày.',
 ].join('\n')
+
+export function categoriesText(lists: LedgerCategories) {
+  return [
+    '<b>Danh mục chi</b>',
+    lists.expense.map(e).join(' · '),
+    '',
+    '<b>Danh mục thu</b>',
+    lists.income.map(e).join(' · '),
+    '',
+    `Viết tên danh mục ngay sau số tiền, ví dụ <code>/chi 50k ${e(lists.expense[0] || 'Ăn uống')} bún bò</code>. Không cần dấu, không phân biệt hoa thường.`,
+    'Danh mục mới bạn tạo trên web sẽ được bot nhận sau khi có ít nhất một khoản dùng nó.',
+  ].join('\n')
+}

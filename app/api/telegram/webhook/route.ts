@@ -3,7 +3,7 @@ import { getAdminClient } from '@/lib/admin-auth'
 import { confirmBooking } from '@/lib/booking-confirm'
 import { isAllowedChat, sendTelegram, telegramApi, telegramWebhookSecret, tgEscape } from '@/lib/telegram'
 import {
-  HELP_TEXT, addLedgerEntry, bookingKeyboard, bookingText, monthSummary, parseLedgerEntry,
+  HELP_TEXT, addLedgerEntry, categoriesText, ledgerCategories, bookingKeyboard, bookingText, monthSummary, parseLedgerEntry,
   pendingBookings, plain, scheduleText, undoLastEntry, vnDate,
 } from '@/lib/telegram-notify'
 
@@ -79,6 +79,9 @@ async function handleMessage(message: TgMessage) {
       for (const b of list) await sendTelegram(chatId, bookingText(b, b.status === 'new' ? '🆕 Chưa liên hệ' : '📞 Đã liên hệ, chờ xác nhận'), bookingKeyboard(b))
       return
     }
+    case '/danhmuc':
+      await sendTelegram(chatId, categoriesText(await ledgerCategories(admin)))
+      return
     case '/so':
       await sendTelegram(chatId, await monthSummary(admin))
       return
@@ -101,12 +104,12 @@ async function handleMessage(message: TgMessage) {
 }
 
 async function ledger(chatId: number, type: 'income' | 'expense', text: string) {
-  const entry = parseLedgerEntry(type, text)
+  const admin = getAdminClient()!
+  const entry = parseLedgerEntry(type, text, await ledgerCategories(admin))
   if (!entry) {
     await sendTelegram(chatId, `Chưa đọc được số tiền. Ví dụ: <code>/${type === 'income' ? 'thu 2tr thu nhập phụ chụp kỷ yếu' : 'chi 50k ăn uống bún bò'}</code>`)
     return
   }
-  const admin = getAdminClient()!
   await sendTelegram(chatId, await addLedgerEntry(admin, chatId, entry))
 }
 
