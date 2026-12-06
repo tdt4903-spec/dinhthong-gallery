@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/admin-auth'
-import { isTelegramConfigured, notifyAdmins } from '@/lib/telegram'
+import { claimOnce, isTelegramConfigured, notifyAdmins } from '@/lib/telegram'
 import { pendingBookings, scheduleText, vnDate } from '@/lib/telegram-notify'
 
 export const runtime = 'nodejs'
@@ -8,11 +8,15 @@ export const dynamic = 'force-dynamic'
 
 /** Vercel Cron, 00:00 UTC = 7:00 Vietnam: today's and tomorrow's shoots. */
 export async function GET(request: NextRequest) {
+  // With CRON_SECRET set, Vercel sends it; without one, only Vercel's cron
+  // user agent is accepted and the digest goes out at most once a day.
   const cronSecret = process.env.CRON_SECRET || ''
-  if (!cronSecret || request.headers.get('authorization') !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ ok: false, error: 'Không có quyền.' }, { status: 401 })
-  }
+  const allowed = cronSecret
+    ? request.headers.get('authorization') === `Bearer ${cronSecret}`
+    : (request.headers.get('user-agent') || '').startsWith('vercel-cron/')
+  if (!allowed) return NextResponse.json({ ok: false, error: 'Không có quyền.' }, { status: 401 })
   if (!isTelegramConfigured()) return NextResponse.json({ ok: true, skipped: 'telegram-not-configured' })
+  if (!(await claimOnce(`daily:${vnDate()}`, 0))) return NextResponse.json({ ok: true, skipped: 'already-sent' })
   const admin = getAdminClient()
   if (!admin) return NextResponse.json({ ok: false, error: 'Thiếu cấu hình Supabase server.' }, { status: 500 })
 
