@@ -136,7 +136,7 @@
   .nav { margin: 0; gap: 20px; }
   .nav a { font-size: 11px; }
   .brand { font-size: 21px; }
-  .brandSubtitle { font-size: 6px; letter-spacing: 2px; }
+  .brandSubtitle { font-size: 7px; letter-spacing: 2px; }
   .brandIcon { height: 35px; width: 35px; }
   .headerActions { gap: 10px; }
   .bookingButton { gap: 10px; padding: 11px 14px; }
@@ -150,7 +150,7 @@
   .sectionDescription { max-width: 275px; }
   .collectionMeta { align-items: flex-start; gap: 8px; }
   .collectionMeta h3 { font-size: 16px; }
-  .collectionMeta > span { font-size: 9px; padding-top: 3px; }
+  .collectionMeta > span { font-size: 11px; padding-top: 3px; }
 }
 @media (max-width: 760px) {
   .headerInner { min-height: 77px; padding: 13px 5%; flex-wrap: wrap; row-gap: 8px; }
@@ -162,40 +162,40 @@
   .nav { display: none; }
   .headerActions { gap: 10px; }
   .iconButton { height: 39px; width: 39px; }
-  .bookingButton { min-height: 40px; font-size: 10px; padding: 10px 13px; gap: 10px; }
+  .bookingButton { min-height: 40px; font-size: 11.5px; padding: 10px 13px; gap: 10px; }
   .hero { grid-template-columns: 1fr 1fr; column-gap: 20px; padding-bottom: 62px; }
   .heroCopy { padding-top: 15px; }
-  .heroCopy .eyebrow { font-size: 7px; letter-spacing: 1.3px; gap: 7px; margin-bottom: 22px; }
+  .heroCopy .eyebrow { font-size: 9.5px; letter-spacing: 1.3px; gap: 7px; margin-bottom: 22px; }
   .heroTitle { font-size: 8.2vw; letter-spacing: -2.5px; }
   .heroVisual { min-height: 420px; border-top-left-radius: 90px; }
   .heroDescription { font-size: 11px; line-height: 1.8; margin-top: 20px; }
-  .heroCopy .primaryButton { font-size: 10px; min-height: 44px; gap: 15px; padding: 10px 14px; }
+  .heroCopy .primaryButton { font-size: 11.5px; min-height: 44px; gap: 15px; padding: 10px 14px; }
   .desktopBreak { display: none; }
   .heroFootnote { gap: 10px; margin-top: 24px; }
-  .heroFootnote p { font-size: 9px; }
+  .heroFootnote p { font-size: 11px; }
   .footnoteLine { width: 25px; }
   .photoNote { font-size: 14px; top: 22px; right: 18px; }
   .photoNote em { font-size: 17px; }
   .heroImageCaption { left: 18px; right: 18px; bottom: 18px; }
-  .heroImageCaption span { font-size: 6px; letter-spacing: 1.3px; }
-  .statementBar { font-size: 8px; padding: 18px 5%; gap: 20px; letter-spacing: 1.2px; }
+  .heroImageCaption span { font-size: 9px; letter-spacing: 1.3px; }
+  .statementBar { font-size: 9px; padding: 18px 5%; gap: 20px; letter-spacing: 1.2px; }
   .statementStar { font-size: 19px; }
   .portfolio { padding-top: 56px; padding-bottom: 56px; }
   .sectionHeader { gap: 30px; margin-bottom: 28px; }
   .sectionTitle { font-size: 38px; letter-spacing: -1.5px; }
   .sectionDescription { max-width: 230px; font-size: 11px; }
-  .sectionHeader .eyebrow { font-size: 8px; margin-bottom: 16px; }
+  .sectionHeader .eyebrow { font-size: 10.5px; margin-bottom: 16px; }
   .collectionGrid { gap: 24px 16px; }
   .collectionMeta { display: block; padding-top: 13px; }
   .collectionMeta h3 { font-size: 15px; margin-bottom: 5px; overflow-wrap: anywhere; }
-  .collectionNumber { top: 10px; left: 10px; width: 27px; height: 27px; font-size: 9px; }
+  .collectionNumber { top: 10px; left: 10px; width: 27px; height: 27px; font-size: 11px; }
   .collectionExplore { display: none; }
   .albumSection { margin-top: 44px; }
   .albumHeading { font-size: 23px; }
   .search { width: 220px; }
   .albumGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 25px 16px; }
   .about { padding: 40px 5% 55px; gap: 7%; grid-template-columns: 1fr 2.5fr; }
-  .aboutLabel .eyebrow { font-size: 8px; letter-spacing: 1.5px; }
+  .aboutLabel .eyebrow { font-size: 10.5px; letter-spacing: 1.5px; }
   .about h2 { font-size: 35px; letter-spacing: -1.3px; }
   .about > div > p:not(.eyebrow) { font-size: 11px; }
   .bookingCta { padding: 43px 5%; gap: 25px; }
@@ -209,7 +209,7 @@
   .headerInner { padding-inline: 5%; gap: 12px; min-height: 72px; }
   .brand { font-size: 20px; }
   .brandIcon { width: 33px; height: 33px; }
-  .brandSubtitle { font-size: 5.5px; letter-spacing: 1.8px; }
+  .brandSubtitle { font-size: 7px; letter-spacing: 1.4px; white-space: nowrap; }
   .headerActions { gap: 8px; }
   .bookingButton { padding: 9px 11px; gap: 6px; min-height: 38px; }
   .bookingButton svg { width: 13px; }
@@ -217,7 +217,7 @@
   .iconButton svg { width: 15px; }
   .hero { grid-template-columns: 1fr; padding-top: 32px; padding-bottom: 58px; }
   .heroCopy { position: relative; padding: 0; }
-  .heroCopy .eyebrow { font-size: 8px; margin-bottom: 19px; }
+  .heroCopy .eyebrow { font-size: 10.5px; margin-bottom: 19px; }
   .heroTitle { font-size: clamp(62px, 16.5vw, 85px); letter-spacing: -3.2px; }
   .heroDescription { margin-top: 20px; font-size: 12px; }
   .heroCopy .primaryButton { min-height: 45px; font-size: 11px; gap: 28px; margin-top: 22px; padding: 12px 18px; }
@@ -226,9 +226,9 @@
   .heroImage { object-position: 50% center; }
   .photoNote { font-size: 16px; right: 20px; }
   .photoNote em { font-size: 20px; }
-  .heroImageCaption span { font-size: 7px; }
-  .scrollLink { font-size: 7px; bottom: 21px; }
-  .statementBar { gap: 12px; font-size: 6px; letter-spacing: .7px; padding: 17px 4%; }
+  .heroImageCaption span { font-size: 9.5px; }
+  .scrollLink { font-size: 9.5px; bottom: 21px; }
+  .statementBar { gap: 12px; font-size: 7.5px; letter-spacing: .7px; padding: 17px 4%; }
   .statementStar { font-size: 15px; }
   .portfolio { padding-top: 43px; }
   .sectionHeader { display: block; }
@@ -237,24 +237,24 @@
   .collectionGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 23px 14px; }
   .collectionImage { aspect-ratio: 3/4; }
   .collectionMeta h3 { font-size: 15px; }
-  .collectionMeta > span { font-size: 9px; }
+  .collectionMeta > span { font-size: 11px; }
   .albumToolbar { display: block; }
   .albumHeading { font-size: 25px; }
   .search { width: 100%; margin-top: 18px; padding-block: 11px; }
   .search input { font-size: 16px; }
   .headerSearch { margin-top: 0; padding-block: 8px; }
   .filters { margin-top: 20px; gap: 6px; }
-  .filters button { padding: 8px 11px; font-size: 10px; }
+  .filters button { padding: 8px 11px; font-size: 11.5px; }
   .albumGrid { gap: 22px 13px; }
   .albumImage { aspect-ratio: 3/4; }
   .albumMeta { padding-block: 13px; align-items: flex-start; gap: 8px; }
   .albumMeta h4 { font-size: 14px; }
-  .albumCategory { font-size: 6.5px; letter-spacing: .8px; margin-bottom: 5px; }
+  .albumCategory { font-size: 9px; letter-spacing: .8px; margin-bottom: 5px; }
   .cardArrow { width: 27px; height: 27px; margin-top: 14px; }
   .cardArrow svg { width: 15px; }
-  .albumDate { font-size: 8px; }
-  .featured { font-size: 7px; padding: 5px 8px; left: 10px; top: 10px; }
-  .imageCounter { font-size: 8px; }
+  .albumDate { font-size: 10.5px; }
+  .featured { font-size: 9.5px; padding: 5px 8px; left: 10px; top: 10px; }
+  .imageCounter { font-size: 10.5px; }
   .emptyState h3 { font-size: 23px; }
   .about { display: block; padding-top: 35px; }
   .aboutLabel { display: flex; align-items: center; gap: 14px; margin-bottom: 23px; }
@@ -262,20 +262,20 @@
   .about h2 { font-size: 35px; }
   .bookingCta { display: block; padding-block: 37px; }
   .bookingCta h2 { font-size: 42px; }
-  .bookingCta .eyebrow { font-size: 7px; letter-spacing: 1.7px; }
+  .bookingCta .eyebrow { font-size: 9.5px; letter-spacing: 1.7px; }
   .ctaButton { margin-top: 25px; min-width: 205px; }
   .footer { gap: 22px 18px; }
   .footerBrand { font-size: 21px; }
-  .footer > p { font-size: 8px; }
+  .footer > p { font-size: 10.5px; }
   .mobileBreak { display: block; }
-  .footer > a:last-child { justify-content: flex-start; font-size: 9px; }
+  .footer > a:last-child { justify-content: flex-start; font-size: 11px; }
 }
 @media (max-width: 350px) {
   .brandIcon { display: none; }
   .brand { font-size: 19px; }
   .heroTitle { font-size: 59px; }
   .collectionMeta h3 { font-size: 13px; }
-  .statementBar { gap: 8px; font-size: 5px; }
+  .statementBar { gap: 8px; font-size: 6.5px; }
   .albumMeta { display: block; }
   .cardArrow { display: none; }
 }

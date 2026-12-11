@@ -605,3 +605,14 @@ body:has(.album-gallery-page) {
     max-height: 30dvh;
   }
 }
+
+/*
+ * Phones: the admin and studio screens use 8–10px Tailwind text for labels and
+ * captions, which is hard to read on a small screen. Raise those sizes below
+ * Tailwind's `sm` breakpoint only; `sm:text-*` variants keep the desktop look.
+ */
+@media (max-width: 639px) {
+  .text-\[8px\] { font-size: 10px; }
+  .text-\[9px\] { font-size: 10.5px; }
+  .text-\[10px\] { font-size: 11.5px; }
+}

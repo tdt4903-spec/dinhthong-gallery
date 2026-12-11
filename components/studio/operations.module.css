@@ -58,12 +58,12 @@
   .intro { flex-direction: column; align-items: flex-start; gap: 15px; margin-bottom: 22px; }
   .title { font-size: 29px; }
   .description { font-size: 12px; }
-  .eyebrow { font-size: 9px; }
+  .eyebrow { font-size: 11px; }
   .stats { gap: 10px; margin-bottom: 20px; }
   .metric { padding: 15px !important; }
   .metric strong { font-size: 28px; }
-  .metricLabel { font-size: 10px; }
-  .metric small { font-size: 9px !important; }
+  .metricLabel { font-size: 11.5px; }
+  .metric small { font-size: 11px !important; }
   .financeStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .financeStats .balance { grid-column: 1/-1; }
   .financeStats strong { font-size: 21px; }

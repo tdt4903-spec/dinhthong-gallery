@@ -3643,7 +3643,7 @@ export default function GalleryClient({ displayName = '', approved = false }: Ga
                 </div>
                 <div className="flex items-center gap-2">
                   <span className={`hidden sm:inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ${isDarkMode ? 'bg-white/8 text-white/55' : 'bg-gray-100 text-gray-500'}`}>{filteredAlbums.length} album</span>
-                  <button type="button" onClick={handleOpenAddAlbum} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-[11px] font-bold text-white hover:bg-emerald-700">
+                  <button type="button" onClick={handleOpenAddAlbum} className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-3 text-[11px] font-bold text-white hover:bg-emerald-700">
                     <Plus className="h-3.5 w-3.5" /> Thêm album
                   </button>
                 </div>
@@ -3723,7 +3723,7 @@ export default function GalleryClient({ displayName = '', approved = false }: Ga
                     <h3 className="font-serif text-base sm:text-lg font-semibold">Khách hàng đã chọn ảnh</h3>
                     <p className="mt-0.5 text-[10px] text-gray-400">Những lựa chọn mới nhất từ các album đã chia sẻ.</p>
                   </div>
-                  <button type="button" onClick={() => { fetchNotifications(); setIsNotificationOpen(true) }} className="text-[10px] font-semibold text-emerald-500">Xem tất cả →</button>
+                  <button type="button" onClick={() => { fetchNotifications(); setIsNotificationOpen(true) }} className="shrink-0 whitespace-nowrap text-[10px] font-semibold text-emerald-500">Xem tất cả →</button>
                 </div>
                 <div className="mt-4 grid sm:grid-cols-2 gap-2.5">
                   {guestSelectionActivity.slice(0, 4).map((activity: any) => (
